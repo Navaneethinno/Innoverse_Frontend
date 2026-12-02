@@ -62,6 +62,9 @@ export function Modal({
   // True while the dialog's request runs. Also detected on its own: any
   // loading button inside (aria-busy) or a spinner in the footer.
   busy = false,
+  // False: only the dialog's own buttons close it (no Escape, no click
+  // outside, no X), for content that can't be shown again.
+  dismissible = true,
 }) {
   const titleId = useId();
   // No modal in this codebase locked background scroll before — added here
@@ -128,7 +131,7 @@ export function Modal({
   }, [open]);
   const working = busy || autoBusy;
   const guardedClose = () => {
-    if (!working) onClose?.();
+    if (!working && dismissible) onClose?.();
   };
 
   const onCloseRef = useRef(guardedClose);
@@ -240,6 +243,7 @@ export function Modal({
               {subtitle && <p className="truncate text-xs text-muted-foreground">{subtitle}</p>}
             </div>
           </div>
+          {dismissible && (
           <button
             type="button"
             onClick={guardedClose}
@@ -250,6 +254,7 @@ export function Modal({
           >
             <X size={15} />
           </button>
+          )}
         </div>
 
         <div

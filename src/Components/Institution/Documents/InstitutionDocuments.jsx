@@ -1,3 +1,4 @@
+import { DocumentTreeEditor, DocumentTreeView } from "./DocumentTree";
 import { BackButton } from "@/Components/Common/TextButtons";
 import { mergeStatusColumns } from "@/Components/MakerChecker/statusColumns";
 import { ListTable } from "@/Components/Common/ListView";
@@ -161,7 +162,12 @@ export function InstitutionDocuments() {
 }
 
 // A text's content as written (Markdown and HTML shown as source, never run).
+// Document codes with writing guidelines (Admin_44): where each is shown and
+// how to write it.
+const GUIDE_CODES = ["FIN_EDUCATION", "FAQ", "SAVINGS_TERMS", "TERMS"];
+
 function TextContent({ text }) {
+  if (text.content_format === "TREE") return <DocumentTreeView content={text.content} />;
   return <pre className="max-h-[60vh] overflow-auto whitespace-pre-wrap break-words rounded-xl border border-border bg-muted/30 p-3 font-sans text-sm">{text.content}</pre>;
 }
 
@@ -528,6 +534,13 @@ function DocumentEditor({ doc, scope, onClose, onSaved }) {
             ))}
           </div>
         )}
+        {GUIDE_CODES.includes(doc?.code ?? code) && (
+          <div className="mb-3 rounded-xl border border-border bg-muted/40 p-3 text-xs leading-5 text-muted-foreground">
+            <p className="font-semibold text-foreground">{t(`guide_${doc?.code ?? code}_for`)}</p>
+            <p className="mt-1">{t(`guide_${doc?.code ?? code}_how`)}</p>
+            <p className="mt-1">{t("guideUssd")}</p>
+          </div>
+        )}
         <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
           <label className={labelClass}>
             {t("code")}
@@ -605,6 +618,12 @@ function DocumentEditor({ doc, scope, onClose, onSaved }) {
                   </label>
                   <ActionIconButton label={t("removeText")} intent="delete" icon={Trash2} onClick={() => setConfig((c) => ({ ...c, texts: c.texts.filter((_, k) => k !== i) }))} className="self-end" />
                 </div>
+                {x.content_format === "TREE" ? (
+                  <div className={cn(labelClass, "mt-3 block")}>
+                    {t("treeContent")}
+                    <DocumentTreeEditor content={x.content} limits={options.tree_limits} onChange={(v) => setText(i, { content: v })} />
+                  </div>
+                ) : (
                 <label className={cn(labelClass, "mt-3 block")}>
                   {t("content")}
                   <textarea
@@ -615,9 +634,10 @@ function DocumentEditor({ doc, scope, onClose, onSaved }) {
                     onChange={(e) => setText(i, { content: e.target.value })}
                   />
                 </label>
+                )}
                 <div className="mt-1 flex justify-between gap-2 text-[10px] text-muted-foreground">
                   <span className="font-semibold text-red-700">{clash ? t("duplicatePair") : ""}</span>
-                  <span className="tabular-nums">{t("charsOf", { count: (x.content ?? "").length, max: max.toLocaleString() })}</span>
+                  {x.content_format !== "TREE" && <span className="tabular-nums">{t("charsOf", { count: (x.content ?? "").length, max: max.toLocaleString() })}</span>}
                 </div>
               </div>
             );

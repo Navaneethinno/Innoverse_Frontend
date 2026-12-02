@@ -3,7 +3,8 @@ import { ListTable } from "@/Components/Common/ListView";
 import { useServerList } from "@/Hooks/useServerList";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Ban, Lock, CheckCircle2, KeyRound, Link2, Pencil, Plus, Power, RotateCcw, Smartphone, Timer, Unlink, XCircle } from "lucide-react";
+import { QRCodeSVG } from "qrcode.react";
+import { Ban, Eye, EyeOff, Lock, CheckCircle2, KeyRound, Link2, Pencil, Plus, Power, RotateCcw, Smartphone, Timer, Unlink, XCircle } from "lucide-react";
 import { Button } from "@/Components/Common/Button";
 import { CopyButton } from "@/Components/Common/CopyButton";
 import { FilterSelect } from "@/Components/Common/FilterSelect";
@@ -266,6 +267,9 @@ function TerminalForm({ terminal, onClose, onSaved }) {
   const [instId, setInstId] = useState("");
   const [saving, setSaving] = useState(false);
   const tidLocked = Boolean(terminal) && !["PENDING", "REJECTED"].includes(terminal.status);
+  // An active terminal's POS signs in with its serial number: changing it
+  // stops the old POS, and the credential then works only on the new one.
+  const serialChanged = terminal?.status === "ACTIVE" && form.serial_number.trim() !== String(terminal.serial_number ?? "").trim();
 
   useEffect(() => {
     terminalsApi
@@ -283,6 +287,7 @@ function TerminalForm({ terminal, onClose, onSaved }) {
       const body = { ...form, serial_number: form.serial_number.trim(), make: form.make.trim(), model: form.model.trim() };
       const response = terminal ? await terminalsApi.edit({ id: terminal.id, ...body }) : await terminalsApi.add({ ...body, ...(isPlatform ? { inst_profile_id: Number(instId) } : {}), ...(merchant ? { merchant: partyRef(merchant) } : {}) });
       if (response?.message) notifications.success(response.message);
+      if (serialChanged) notifications.info(t("serialChangedAdvice"));
       onClose();
       onSaved();
     } catch (error) {
@@ -329,7 +334,9 @@ function TerminalForm({ terminal, onClose, onSaved }) {
         <label className={labelClass}>
           {t("serialNumber")} <span className="text-red-500">*</span>
           <input className={`${inputClass} mt-1.5 font-mono`} value={form.serial_number} onChange={set("serial_number")} />
+          <span className="mt-1 block text-[11px] font-normal text-muted-foreground">{t("serialHint")}</span>
         </label>
+        {serialChanged && <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs font-semibold text-amber-800 sm:col-span-2">{t("serialChangeWarning")}</p>}
         <label className={labelClass}>
           {t("terminalType")}
           <FilterSelect className="mt-1.5" value={form.terminal_type} onChange={(v) => setForm((f) => ({ ...f, terminal_type: v }))} options={(types.length ? types : [{ code: "POS" }]).map((x) => ({ value: x.code ?? x.terminal_type, label: x.name ?? x.code ?? x.terminal_type }))} />
@@ -482,7 +489,7 @@ const ACTIONS = {
   unassign: { icon: Unlink, perm: "Edit", when: ["PENDING", "ACTIVE", "BLOCKED"], needsMerchant: true },
   deactivate: { icon: Ban, variant: "danger", perm: "Change Status", when: ["ACTIVE"] },
   reactivate: { icon: Power, perm: "Change Status", when: ["BLOCKED"] },
-  resetSecret: { icon: KeyRound, perm: "Authorise", when: ["ACTIVE", "BLOCKED"] },
+  resetSecret: { icon: KeyRound, perm: "Authorise", when: ["ACTIVE"] },
   retire: { icon: RotateCcw, variant: "danger", perm: "Change Status", when: ["ACTIVE", "BLOCKED"] },
 };
 
@@ -603,7 +610,7 @@ function TerminalDetail({ terminal, onClose, onEdit, onChanged }) {
           onSave={(narration) => run(() => terminalsApi[dialog]({ id: x.id, narration }))}
         />
       )}
-      {secret && <SecretDialog tid={x.tid} secret={secret} onClose={() => setSecret(null)} />}
+      {secret && <SecretDialog tid={x.tid} serial={x.serial_number} secret={secret} onClose={() => setSecret(null)} />}
     </Modal>
   );
 }
@@ -634,25 +641,48 @@ function AssignDialog({ terminal, busy, onClose, onSave }) {
   );
 }
 
-// The terminal's credential, shown once: only its hash is kept.
-function SecretDialog({ tid, secret, onClose }) {
+// The terminal's credential, shown once (only its hash is kept): the POS signs
+// in with the serial number and this credential, typed or scanned as a QR
+// code. The QR is drawn here in the browser; the credential lives in this
+// dialog's state only and is gone when it closes. It closes only by its button.
+function SecretDialog({ tid, serial, secret, onClose }) {
   const { t } = useTranslation("mms");
+  const [shown, setShown] = useState(false);
+  const qr = JSON.stringify({ v: 1, serial_number: String(serial ?? ""), terminal_secret: secret });
   return (
     <Modal
       open
+      dismissible={false}
       onClose={onClose}
       size="md"
       title={t("secretTitle", { tid })}
-      footer={
-        <Button onClick={onClose}>
-          {t("secretSaved")}
-        </Button>
-      }
+      footer={<Button onClick={onClose}>{t("secretSaved")}</Button>}
     >
       <p className="mb-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm font-semibold text-amber-800">{t("secretWarning")}</p>
-      <div className="flex items-start gap-2 rounded-xl border border-border bg-muted/40 p-3">
-        <code className="flex-1 break-all font-mono text-xs">{secret}</code>
-        <CopyButton value={secret} size={14} />
+      <div className="space-y-2">
+        <div className="rounded-xl border border-border bg-muted/40 p-3">
+          <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">{t("secretUsername")}</p>
+          <div className="mt-1 flex items-center gap-2">
+            <code className="flex-1 break-all font-mono text-sm">{serial}</code>
+            <CopyButton value={String(serial ?? "")} size={14} />
+          </div>
+        </div>
+        <div className="rounded-xl border border-border bg-muted/40 p-3">
+          <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">{t("secretPassword")}</p>
+          <div className="mt-1 flex items-start gap-2">
+            <code className="flex-1 break-all font-mono text-xs">{shown ? secret : "•".repeat(24)}</code>
+            <Button variant="ghost" size="xs" icon={shown ? EyeOff : Eye} onClick={() => setShown((v) => !v)}>
+              {t(shown ? "secretHide" : "secretShow")}
+            </Button>
+            <CopyButton value={secret} size={14} />
+          </div>
+        </div>
+      </div>
+      <div className="mt-4 flex flex-col items-center gap-2">
+        <div className="rounded-xl bg-white p-2">
+          <QRCodeSVG size={220} level="M" marginSize={4} value={qr} bgColor="#ffffff" fgColor="#000000" title={t("secretQrHint")} />
+        </div>
+        <p className="text-xs text-muted-foreground">{t("secretQrHint")}</p>
       </div>
     </Modal>
   );

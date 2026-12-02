@@ -10,6 +10,7 @@ import { RowActions } from "@/Components/Common/RowActions";
 import { onboardingCasesApi } from "@/Services/CaseManagement/onboardingCases.api";
 import { amlCasesApi } from "@/Services/CaseManagement/amlCases.api";
 import { supportCasesApi } from "@/Services/CaseManagement/supportCases.api";
+import { SupportMessagesButton } from "../CustomerCases/SupportMessages";
 import { AmlPill, CaseStatus, OverdueFlag, PriorityFlag, ReasonChips, RiskPill, ageText, caseDate, subjectKind } from "./caseShared";
 import { CaseView } from "./CaseView";
 import { CaseSettings } from "./CaseSettings";
@@ -48,6 +49,7 @@ export const SUPPORT_QUEUE = {
   titleKey: "supportTitle",
   subtitleKey: "supportSubtitle",
   emptyHintKey: "noSupportCasesHint",
+  HeaderAction: SupportMessagesButton,
 };
 
 // CASE MANAGEMENT > Onboarding Cases (menu 179): the queue of new customers

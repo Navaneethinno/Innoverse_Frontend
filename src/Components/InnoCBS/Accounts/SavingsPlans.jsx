@@ -123,7 +123,7 @@ function SavingsPlanDetail({ id, onClose }) {
   const txns = detail?.transactions ?? [];
   return (
     <>
-      <Modal open onClose={onClose} size="xl" icon={PiggyBank} title={t("svDetailTitle", { ref: p?.plan_ref ?? "" })} subtitle={p?.payer?.name}>
+      <Modal open onClose={onClose} size="xl" icon={<PiggyBank size={15} />} title={t("svDetailTitle", { ref: p?.plan_ref ?? "" })} subtitle={p?.payer?.name}>
         {!p ? (
           <div className="flex justify-center py-8">
             <Spinner size={20} />
@@ -214,7 +214,7 @@ export function OwnerSavingsButton({ owner }) {
         </Button>
       </div>
       {open && (
-        <Modal open onClose={() => setOpen(false)} size="xl" icon={PiggyBank} title={t("svTitle")} subtitle={owner.name}>
+        <Modal open onClose={() => setOpen(false)} size="xl" icon={<PiggyBank size={15} />} title={t("svTitle")} subtitle={owner.name}>
           <SavingsPlans owner={owner} />
         </Modal>
       )}

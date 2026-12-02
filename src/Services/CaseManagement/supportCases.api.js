@@ -10,6 +10,13 @@ import { downloadFile, uploadFile } from "@/Services/api/fileTransfer";
 const BASE = API_ENDPOINTS.CASE.SUPPORT;
 const call = (verb) => (body) => request(`${BASE}/${verb}`, body);
 
+// Customer Cases › Messages (Admin_44): get → data[0] = { messages, scenarios,
+// placeholders }; set { scenario, language, text } (empty text = built-in words).
+export const supportMessagesApi = {
+  get: (body = {}) => request(`${BASE}_message/get`, body),
+  set: (body) => request(`${BASE}_message/set`, body),
+};
+
 export const supportCasesApi = {
   listPath: `${BASE}/list`,
   list: call("list"),
